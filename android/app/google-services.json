@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "389270770791",
+    "project_id": "echo-spot-f9518",
+    "storage_bucket": "echo-spot-f9518.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:389270770791:android:e7c118415cf8b1acce30c2",
+        "android_client_info": {
+          "package_name": "com.omar.echospot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfJbcrEkpdixZ6nrUfbI5tUFo-R-IJRuI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
