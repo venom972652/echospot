@@ -27,10 +27,18 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
 - **Place details** show the name, category, coordinates, the official
   OpenStreetMap information and the community stories for that place, plus a
   heart that saves the place to the user's favourites.
+- **Live data.** The stories of a place and the user's own stories and
+  favourites are Firestore snapshot streams, so a story written on one phone
+  appears on another one without a refresh.
+- **Loading, empty and error states on every data screen**, each error with its
+  own Retry action (Discover, Place Details, My Profile).
+- **OpenStreetMap attribution** is shown on Discover, where the places come
+  from, and on the details screen next to the official information.
 - **Create an Echo**: a real form with a place picker, a gallery image picker
-  (`image_picker`), title and description validation, upload progress and
-  success or failure messages. The image goes to Firebase Storage and the story
-  to the `stories` collection.
+  (`image_picker`), title and description validation, compression progress and
+  success or failure messages. The photo is resized and compressed on the
+  phone, then saved inside the story document, and the story goes to the
+  `stories` collection.
 - **My Profile** shows the signed in user, the number of stories and
   favourites, the stories they wrote, their saved places and a logout button.
 - **Mystery Spot**: a button on Discover that plays a short suspense animation
@@ -50,10 +58,12 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   build; nobody has watched the screens on a phone yet.
 - **No iOS or web configuration.** Only the Android app is set up
   (`android/app/google-services.json`).
+- **Firebase Storage is not used by this build.** Storage is a paid feature and
+  needs the Blaze plan, so photos are compressed on the device and embedded in
+  the story document instead. The Storage implementation is still in the
+  repository behind a one-line switch (see below).
 - **No map view, no push notifications, no password reset screen.** The place
   list is text only.
-- **Stories and favourites load with one-off queries, not live streams.**
-  Firestore streams are the next step if real-time updates are wanted.
 
 ## Tech stack
 
@@ -63,7 +73,7 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
 | State | Provider (`ChangeNotifier`) |
 | Auth | Firebase Authentication (email and password) |
 | Database | Cloud Firestore (`users`, `stories`, `favorites`) |
-| Files | Firebase Storage (`stories/{storyId}.jpg`) |
+| Photos | compressed on the device (`image` package), stored in the story document as base64. Firebase Storage is implemented but needs the Blaze plan |
 | Places | Overpass API over `http` |
 | Images | `image_picker` |
 
@@ -96,16 +106,32 @@ The project is already pointed at the Firebase project **echo-spot-f9518**
    `com.omar.echospot` and download `google-services.json`.
 2. Put it at `android/app/google-services.json` (it is already there for this
    project).
-3. Enable **Authentication -> Email/Password**, create **Firestore Database**
-   and enable **Storage**.
-4. Publish the rules: paste `firestore.rules` and `storage.rules` into the
-   console rules editors, or run
-   `firebase deploy --only firestore:rules,storage`.
+3. Enable **Authentication -> Email/Password** and create **Firestore
+   Database**. Storage is optional and needs the paid Blaze plan; this build
+   does not need it.
+4. Publish **`firestore.rules`** in the console under Firestore Database >
+   Rules. `storage.rules` is only needed if you move to the Blaze plan and
+   switch Storage back on; it expects images at `stories/{uid}/{storyId}.jpg`,
+   which is the path that implementation uploads to.
 5. `flutter run`.
 
 The Gradle side is already set up: `com.google.gms.google-services` version
 4.4.4 is applied in `android/app/build.gradle.kts` and declared in
 `android/settings.gradle.kts`.
+
+## Switching photo storage to Firebase Storage later
+
+Photos are compressed on the device and stored in the story document, which
+works on the free Spark plan. To use Firebase Storage instead (Blaze plan
+required):
+
+1. Upgrade the Firebase project to Blaze and enable Storage.
+2. Publish `storage.rules`.
+3. In `lib/main.dart`, set `const bool useFirebaseStorage = true;`.
+
+Nothing else changes: both implementations sit behind the same `ImageStorage`
+interface, and the story model and the story card already read a download URL
+when one is present.
 
 ## Folder structure
 
@@ -120,7 +146,8 @@ lib/
   screens/               auth_gate, splash, auth, main_shell, discover,
                          place_details, create_echo, profile
   widgets/               place card, category chips, search field, skeletons,
-                         state views, story card, mystery spot dialog
+                         state views, inline error, story card,
+                         mystery spot dialog
   utils/                 colours, theme, category icons, date formatting
 firestore.rules          Firestore security rules
 storage.rules            Storage security rules
@@ -136,3 +163,5 @@ test/widget_test.dart    six widget tests
   `InMemoryFavoritesRepository`, `InMemoryImageStorage`). They exist so the
   screens can be tested without a network, and they are what the tests use.
   The app itself uses the Firebase versions.
+- The security rules are **written but not deployed**: publishing them in the
+  Firebase console is the one setup step that has to be done by hand.

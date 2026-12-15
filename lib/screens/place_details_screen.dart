@@ -9,6 +9,7 @@ import '../providers/favorites_provider.dart';
 import '../providers/story_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/category_style.dart';
+import '../widgets/inline_error.dart';
 import '../widgets/section_header.dart';
 import '../widgets/story_card.dart';
 import 'create_echo_screen.dart';
@@ -32,7 +33,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<StoryProvider>().loadForPlace(widget.place.id);
+        context.read<StoryProvider>().watchPlace(widget.place.id);
       }
     });
   }
@@ -71,9 +72,6 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
             CreateEchoScreen(initialPlace: widget.place),
       ),
     );
-    if (mounted) {
-      await context.read<StoryProvider>().loadForPlace(widget.place.id);
-    }
   }
 
   @override
@@ -86,6 +84,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
     final bool isLoadingStories = storyProvider.isLoadingPlace(
       widget.place.id,
     );
+    final String? storiesError = storyProvider.errorForPlace(widget.place.id);
 
     return Scaffold(
       appBar: AppBar(
@@ -131,6 +130,13 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
                     ),
                   ),
                 )
+              else if (storiesError != null)
+                InlineError(
+                  message: storiesError,
+                  onRetry: () => context.read<StoryProvider>().retryPlace(
+                    widget.place.id,
+                  ),
+                )
               else if (stories.isEmpty)
                 const _NoStoriesYet()
               else
@@ -149,12 +155,18 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Center(
+          // heightFactor 1 keeps the bar as short as its button instead of
+          // letting the Center grow and eat the whole screen.
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: FilledButton.icon(
-              onPressed: _writeEcho,
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              label: const Text('Write an Echo'),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _writeEcho,
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                label: const Text('Write an Echo'),
+              ),
             ),
           ),
         ),

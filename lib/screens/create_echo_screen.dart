@@ -232,13 +232,6 @@ class _CreateEchoScreenState extends State<CreateEchoScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: <Widget>[
-                const NeedsFirebaseNote(
-                  message:
-                      'Saved in this session only. Firebase Storage and '
-                      'Cloud Firestore are wired in the next phase; the form '
-                      'and the validation already work.',
-                ),
-                const SizedBox(height: 18),
                 const SectionHeader(title: 'The place'),
                 _PlacePickerCard(
                   place: _place,

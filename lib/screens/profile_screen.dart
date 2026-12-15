@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/story_provider.dart';
 import '../utils/app_colors.dart';
+import '../widgets/inline_error.dart';
 import '../widgets/place_card.dart';
 import '../widgets/section_header.dart';
 import '../widgets/state_views.dart';
@@ -31,20 +32,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _loadUserData();
+        _watchUserData();
       }
     });
   }
 
-  Future<void> _loadUserData() async {
+  /// Both lists are Firestore snapshot streams, so they stay live on their
+  /// own; this only starts the listeners.
+  void _watchUserData() {
     final AppUser? user = context.read<AuthProvider>().currentUser;
     if (user == null) {
       return;
     }
-    await Future.wait<void>(<Future<void>>[
-      context.read<StoryProvider>().loadForUser(user.uid),
-      context.read<FavoritesProvider>().load(user.uid),
-    ]);
+    context.read<StoryProvider>().watchUser(user.uid);
+    context.read<FavoritesProvider>().watch(user.uid);
+  }
+
+  Future<void> _refresh() async {
+    final StoryProvider stories = context.read<StoryProvider>();
+    final FavoritesProvider favorites = context.read<FavoritesProvider>();
+    await stories.retryUser();
+    await favorites.retry();
   }
 
   Future<void> _signOut() async {
@@ -63,9 +71,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (BuildContext context) => PlaceDetailsScreen(place: place),
       ),
     );
-    if (mounted) {
-      await _loadUserData();
-    }
   }
 
   @override
@@ -98,7 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         actions: <Widget>[
           IconButton(
             tooltip: 'Refresh',
-            onPressed: _loadUserData,
+            onPressed: _refresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -106,7 +111,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
+          child: RefreshIndicator(
+            color: AppColors.amber,
+            backgroundColor: AppColors.charcoal,
+            onRefresh: _refresh,
+            child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: <Widget>[
               _UserCard(user: user),
@@ -130,13 +140,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              const NeedsFirebaseNote(
-                message:
-                    'This account lives in memory until Firebase '
-                    'Authentication is wired. Signing in and out already goes '
-                    'through the same interface Firebase will implement.',
-              ),
               const SizedBox(height: 22),
               const SectionHeader(title: 'My stories'),
               if (storyProvider.isLoadingMyStories)
@@ -149,6 +152,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                   ),
+                )
+              else if (storyProvider.myStoriesError != null)
+                InlineError(
+                  message: storyProvider.myStoriesError!,
+                  onRetry: () => context.read<StoryProvider>().retryUser(),
                 )
               else if (stories.isEmpty)
                 const _EmptySection(
@@ -169,7 +177,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               const SizedBox(height: 12),
               const SectionHeader(title: 'Favourite places'),
-              if (favorites.isEmpty)
+              if (favoritesProvider.errorMessage != null)
+                InlineError(
+                  message: favoritesProvider.errorMessage!,
+                  onRetry: () => context.read<FavoritesProvider>().retry(),
+                )
+              else if (favorites.isEmpty)
                 const _EmptySection(
                   icon: Icons.bookmark_border,
                   title: 'Nothing saved yet',
@@ -205,6 +218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Log out'),
               ),
             ],
+            ),
           ),
         ),
       ),

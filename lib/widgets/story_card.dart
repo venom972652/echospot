@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/story.dart';
 import '../utils/app_colors.dart';
 import '../utils/date_format.dart';
+import 'story_image.dart';
 
 /// One community story, shown on the place details screen and in the profile.
 class StoryCard extends StatelessWidget {
@@ -25,20 +24,7 @@ class StoryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (story.hasImage) ...<Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Image.file(
-                    File(story.imageUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder:
-                        (BuildContext context, Object error, StackTrace? stack) {
-                          return _MissingImage();
-                        },
-                  ),
-                ),
-              ),
+              StoryImage(story: story),
               const SizedBox(height: 14),
             ],
             Text(story.title, style: text.titleMedium),
@@ -54,21 +40,6 @@ class StoryCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(story.description, style: text.bodyMedium),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MissingImage extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.charcoalLight,
-      child: const Center(
-        child: Icon(
-          Icons.image_not_supported_outlined,
-          color: AppColors.textSecondary,
         ),
       ),
     );

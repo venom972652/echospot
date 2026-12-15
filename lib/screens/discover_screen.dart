@@ -124,6 +124,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             _SavedResultsBanner(onDismiss: provider.dismissError),
           const SizedBox(height: 8),
           Expanded(child: _buildBody(provider)),
+          const _AttributionFooter(),
         ],
       ),
     );
@@ -172,6 +173,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           final Place place = provider.places[index];
           return PlaceCard(place: place, onTap: () => _openDetails(place));
         },
+      ),
+    );
+  }
+}
+
+/// OpenStreetMap data must be credited wherever it is shown.
+class _AttributionFooter extends StatelessWidget {
+  const _AttributionFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 4),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: Text(
+          'Places from OpenStreetMap contributors, through the Overpass API.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+          ),
+        ),
       ),
     );
   }

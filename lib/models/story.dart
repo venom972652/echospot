@@ -11,7 +11,8 @@ class Story {
     required this.placeName,
     required this.title,
     required this.description,
-    required this.imageUrl,
+    this.imageUrl = '',
+    this.imageData = '',
     required this.createdAt,
   });
 
@@ -22,10 +23,17 @@ class Story {
   final String placeName;
   final String title;
   final String description;
+  /// A download URL, filled when the image lives in Firebase Storage.
   final String imageUrl;
+
+  /// A `data:image/jpeg;base64,...` string, filled when the image is embedded
+  /// in this document (the free Spark plan path).
+  final String imageData;
+
   final DateTime createdAt;
 
-  bool get hasImage => imageUrl.trim().isNotEmpty;
+  bool get hasImage =>
+      imageUrl.trim().isNotEmpty || imageData.trim().isNotEmpty;
 
   factory Story.fromJson(Map<String, dynamic> json) {
     final Object? createdAt = json['createdAt'];
@@ -38,6 +46,7 @@ class Story {
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       imageUrl: json['imageUrl'] as String? ?? '',
+      imageData: json['imageData'] as String? ?? '',
       createdAt: createdAt is DateTime
           ? createdAt
           : DateTime.tryParse(createdAt?.toString() ?? '') ?? DateTime.now(),
@@ -54,6 +63,7 @@ class Story {
       'title': title,
       'description': description,
       'imageUrl': imageUrl,
+      'imageData': imageData,
       'createdAt': createdAt.toIso8601String(),
     };
   }

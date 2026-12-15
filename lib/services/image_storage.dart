@@ -1,21 +1,48 @@
-/// The contract for uploading a story image and getting a URL back.
+/// Where a story image ended up.
 ///
-/// Phase 4 adds `FirebaseImageStorage` using Firebase Storage
-/// (`stories/{storyId}.jpg`); the Create screen does not change when it lands.
+/// Exactly one of the two fields is filled: [url] when the bytes went to a
+/// remote bucket, [data] when they were compressed and embedded in the story
+/// document itself.
+class StoredImage {
+  const StoredImage({this.url = '', this.data = ''});
+
+  /// A download URL, used by the Firebase Storage implementation.
+  final String url;
+
+  /// A `data:image/jpeg;base64,...` string, used on the free Spark plan.
+  final String data;
+
+  bool get isEmpty => url.isEmpty && data.isEmpty;
+}
+
+/// Thrown when an image cannot be read or compressed, with a message that can
+/// be shown to the user as it is.
+class ImageStorageException implements Exception {
+  const ImageStorageException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// The contract for storing a story image and getting something back that the
+/// story document can hold.
 abstract class ImageStorage {
-  /// Returns the URL that will be saved in the story document.
-  Future<String> uploadStoryImage({
+  Future<StoredImage> uploadStoryImage({
+    required String userId,
     required String storyId,
     required String localPath,
     void Function(double progress)? onProgress,
   });
 }
 
-/// Pretends to upload: reports progress and returns the local file path, so
-/// the image still shows up in the app while everything is in memory.
+/// Keeps the picked file path as it is. Used by the tests and by anything that
+/// runs without Firebase.
 class InMemoryImageStorage implements ImageStorage {
   @override
-  Future<String> uploadStoryImage({
+  Future<StoredImage> uploadStoryImage({
+    required String userId,
     required String storyId,
     required String localPath,
     void Function(double progress)? onProgress,
@@ -24,6 +51,6 @@ class InMemoryImageStorage implements ImageStorage {
       await Future<void>.delayed(const Duration(milliseconds: 120));
       onProgress?.call(step);
     }
-    return localPath;
+    return StoredImage(url: localPath);
   }
 }

@@ -8,9 +8,18 @@ import 'providers/discover_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/navigation_provider.dart';
 import 'providers/story_provider.dart';
+import 'services/compressed_image_storage.dart';
 import 'services/firebase_favorites_repository.dart';
 import 'services/firebase_image_storage.dart';
 import 'services/firebase_story_repository.dart';
+
+/// Where story photos are stored.
+///
+/// `false`: the photo is compressed on the device and saved inside the story
+/// document. This works on the free Spark plan and is what the app ships with.
+/// `true`: the photo goes to Firebase Storage, which NEEDS THE BLAZE PLAN.
+/// Flipping this one value is the whole change.
+const bool useFirebaseStorage = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +42,9 @@ Future<void> main() async {
         ChangeNotifierProvider<StoryProvider>(
           create: (BuildContext context) => StoryProvider(
             repository: FirestoreStoryRepository(),
-            imageStorage: FirebaseImageStorage(),
+            imageStorage: useFirebaseStorage
+                ? FirebaseImageStorage()
+                : const CompressedImageStorage(),
           ),
         ),
         ChangeNotifierProvider<FavoritesProvider>(

@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import '../models/place.dart';
 
 /// The contract the screens use for saved places.
 ///
-/// Phase 5 adds a Firestore implementation (collection `favorites`) that
-/// stores placeId, placeName and the coordinates.
+/// Reads are streams, so the profile updates the moment a place is saved from
+/// the details screen. [FirestoreFavoritesRepository] backs this with Firestore
+/// snapshots; [InMemoryFavoritesRepository] keeps the tests offline.
 abstract class FavoritesRepository {
-  Future<List<Place>> favoritesForUser(String userId);
+  Stream<List<Place>> watchFavorites(String userId);
 
   Future<void> addFavorite(String userId, Place place);
 
@@ -15,10 +18,14 @@ abstract class FavoritesRepository {
 /// Keeps the favourites in memory for now.
 class InMemoryFavoritesRepository implements FavoritesRepository {
   final Map<String, List<Place>> _byUser = <String, List<Place>>{};
+  final StreamController<void> _changes = StreamController<void>.broadcast();
 
   @override
-  Future<List<Place>> favoritesForUser(String userId) async {
-    return List<Place>.unmodifiable(_byUser[userId] ?? const <Place>[]);
+  Stream<List<Place>> watchFavorites(String userId) async* {
+    yield _forUser(userId);
+    await for (final void _ in _changes.stream) {
+      yield _forUser(userId);
+    }
   }
 
   @override
@@ -31,10 +38,22 @@ class InMemoryFavoritesRepository implements FavoritesRepository {
       return;
     }
     favorites.add(place);
+    _changes.add(null);
   }
 
   @override
   Future<void> removeFavorite(String userId, String placeId) async {
-    _byUser[userId]?.removeWhere((Place saved) => saved.id == placeId);
+    final List<Place>? favorites = _byUser[userId];
+    if (favorites == null) {
+      return;
+    }
+    final int before = favorites.length;
+    favorites.removeWhere((Place saved) => saved.id == placeId);
+    if (favorites.length != before) {
+      _changes.add(null);
+    }
   }
+
+  List<Place> _forUser(String userId) =>
+      List<Place>.unmodifiable(_byUser[userId] ?? const <Place>[]);
 }

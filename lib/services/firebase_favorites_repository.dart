@@ -21,22 +21,24 @@ class FirestoreFavoritesRepository implements FavoritesRepository {
   String documentId(String userId, String placeId) => '${userId}_$placeId';
 
   @override
-  Future<List<Place>> favoritesForUser(String userId) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot = await _favorites
-        .where('userId', isEqualTo: userId)
-        .get();
-
-    return snapshot.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-      final Map<String, dynamic> data = doc.data();
-      return Place(
-        id: data['placeId'] as String? ?? '',
-        name: data['placeName'] as String? ?? '',
-        category: _categoryFromName(data['category'] as String?),
-        latitude: _number(data['latitude']),
-        longitude: _number(data['longitude']),
-        tags: const <String, String>{},
-      );
-    }).toList();
+  Stream<List<Place>> watchFavorites(String userId) {
+    return _favorites.where('userId', isEqualTo: userId).snapshots().map(
+      (QuerySnapshot<Map<String, dynamic>> snapshot) {
+        return snapshot.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+              final Map<String, dynamic> data = doc.data();
+              return Place(
+                id: data['placeId'] as String? ?? '',
+                name: data['placeName'] as String? ?? '',
+                category: _categoryFromName(data['category'] as String?),
+                latitude: _number(data['latitude']),
+                longitude: _number(data['longitude']),
+                tags: const <String, String>{},
+              );
+            })
+            .toList();
+      },
+    );
   }
 
   @override

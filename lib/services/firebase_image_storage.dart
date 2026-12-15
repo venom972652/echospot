@@ -7,8 +7,13 @@ import 'image_storage.dart';
 
 /// Firebase Storage implementation of [ImageStorage].
 ///
-/// Images go to `stories/{storyId}.jpg` and the download URL is saved in the
-/// story document.
+/// NEEDS THE BLAZE PLAN. Firebase Storage is a paid feature: on the free Spark
+/// plan every upload is rejected, which is why the app ships with
+/// [CompressedImageStorage] instead. To switch back after upgrading, set
+/// `useFirebaseStorage = true` in main.dart; nothing else has to change.
+///
+/// Images go to `stories/{uid}/{storyId}.jpg` and the download URL is saved in
+/// the story document. The uid in the path is what the Storage rules check.
 class FirebaseImageStorage implements ImageStorage {
   FirebaseImageStorage({FirebaseStorage? storage})
     : _storage = storage ?? FirebaseStorage.instance;
@@ -16,7 +21,8 @@ class FirebaseImageStorage implements ImageStorage {
   final FirebaseStorage _storage;
 
   @override
-  Future<String> uploadStoryImage({
+  Future<StoredImage> uploadStoryImage({
+    required String userId,
     required String storyId,
     required String localPath,
     void Function(double progress)? onProgress,
@@ -24,6 +30,7 @@ class FirebaseImageStorage implements ImageStorage {
     final Reference reference = _storage
         .ref()
         .child('stories')
+        .child(userId)
         .child('$storyId.jpg');
 
     final UploadTask task = reference.putFile(
@@ -48,6 +55,6 @@ class FirebaseImageStorage implements ImageStorage {
     }
 
     onProgress?.call(1);
-    return reference.getDownloadURL();
+    return StoredImage(url: await reference.getDownloadURL());
   }
 }

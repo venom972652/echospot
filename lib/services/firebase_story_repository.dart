@@ -4,6 +4,9 @@ import '../models/story.dart';
 import 'story_repository.dart';
 
 /// Firestore implementation of [StoryRepository] (collection `stories`).
+///
+/// Both reads are snapshot streams, so a story written on one device shows up
+/// on every other device watching the same place.
 class FirestoreStoryRepository implements StoryRepository {
   FirestoreStoryRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -16,19 +19,17 @@ class FirestoreStoryRepository implements StoryRepository {
       _firestore.collection(collectionName);
 
   @override
-  Future<List<Story>> storiesForPlace(String placeId) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot = await _stories
-        .where('placeId', isEqualTo: placeId)
-        .get();
-    return _toStories(snapshot);
+  Stream<List<Story>> watchStoriesForPlace(String placeId) {
+    return _stories.where('placeId', isEqualTo: placeId).snapshots().map(
+      _toStories,
+    );
   }
 
   @override
-  Future<List<Story>> storiesForUser(String userId) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot = await _stories
-        .where('userId', isEqualTo: userId)
-        .get();
-    return _toStories(snapshot);
+  Stream<List<Story>> watchStoriesForUser(String userId) {
+    return _stories.where('userId', isEqualTo: userId).snapshots().map(
+      _toStories,
+    );
   }
 
   @override

@@ -7,7 +7,11 @@ import 'package:echospot/providers/favorites_provider.dart';
 import 'package:echospot/providers/navigation_provider.dart';
 import 'package:echospot/providers/story_provider.dart';
 import 'package:echospot/screens/create_echo_screen.dart';
+import 'package:echospot/models/app_user.dart';
+import 'package:echospot/models/story.dart';
+import 'package:echospot/widgets/story_card.dart';
 import 'package:echospot/screens/discover_screen.dart';
+import 'package:echospot/screens/place_details_screen.dart';
 import 'package:echospot/screens/profile_screen.dart';
 import 'package:echospot/services/auth_repository.dart';
 import 'package:echospot/services/favorites_repository.dart';
@@ -195,5 +199,101 @@ void main() {
     expect(find.text('omar@echospot.app'), findsOneWidget);
     expect(find.text('No stories yet'), findsOneWidget);
     expect(find.text('Nothing saved yet'), findsOneWidget);
+  });
+
+  testWidgets('a published story appears on the place through the stream', (
+    WidgetTester tester,
+  ) async {
+    _useTallSurface(tester);
+    const Place place = Place(
+      id: 'node-1',
+      name: 'Qaitbay Citadel',
+      category: PlaceCategory.historic,
+      latitude: 31.2139,
+      longitude: 29.8853,
+    );
+
+    await tester.pumpWidget(_wrap(const PlaceDetailsScreen(place: place)));
+    await _settle(tester);
+
+    expect(find.text('No stories here yet'), findsOneWidget);
+
+    final BuildContext context = tester.element(
+      find.byType(PlaceDetailsScreen),
+    );
+    await context.read<StoryProvider>().publish(
+      user: const AppUser(
+        uid: 'demo-user',
+        email: 'omar@echospot.app',
+        username: 'Omar',
+      ),
+      place: place,
+      title: 'The night the lighthouse went dark',
+      description: 'I walked there at midnight and the gate was open.',
+    );
+    await _settle(tester);
+
+    expect(find.text('The night the lighthouse went dark'), findsOneWidget);
+    expect(find.text('No stories here yet'), findsNothing);
+  });
+
+  testWidgets('a saved place appears in the profile through the stream', (
+    WidgetTester tester,
+  ) async {
+    _useTallSurface(tester);
+    await tester.pumpWidget(_wrap(const ProfileScreen()));
+    await _settle(tester);
+
+    expect(find.text('Nothing saved yet'), findsOneWidget);
+
+    final BuildContext context = tester.element(find.byType(ProfileScreen));
+    await context.read<FavoritesProvider>().toggle(
+      userId: 'demo-user',
+      place: const Place(
+        id: 'node-2',
+        name: 'Montazah Park',
+        category: PlaceCategory.park,
+        latitude: 31.2880,
+        longitude: 30.0160,
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.text('Montazah Park'), findsOneWidget);
+    expect(find.text('Nothing saved yet'), findsNothing);
+  });
+
+  testWidgets('a story with an embedded image renders it', (
+    WidgetTester tester,
+  ) async {
+    // A 1x1 transparent PNG, small enough to sit in the test file.
+    const String tinyPng =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQ'
+        'DwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+    final Story story = Story(
+      storyId: 'story-1',
+      userId: 'demo-user',
+      username: 'Omar',
+      placeId: 'node-1',
+      placeName: 'Qaitbay Citadel',
+      title: 'The night the lighthouse went dark',
+      description: 'I walked there at midnight and the gate was open.',
+      imageData: 'data:image/png;base64,$tinyPng',
+      createdAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(body: StoryCard(story: story)),
+      ),
+    );
+    await tester.pump();
+
+    final Image image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<MemoryImage>());
+    expect((image.image as MemoryImage).bytes.isNotEmpty, isTrue);
+    expect(find.text('The night the lighthouse went dark'), findsOneWidget);
   });
 }

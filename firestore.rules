@@ -35,7 +35,10 @@ service cloud.firestore {
                     && request.resource.data.title is string
                     && request.resource.data.title.size() > 0
                     && request.resource.data.description is string
-                    && request.resource.data.placeId is string;
+                    && request.resource.data.placeId is string
+                    // Photos are embedded in the document on the free plan;
+                    // keep them inside the 1 MB document limit.
+                    && request.resource.data.get('imageData', '').size() < 800000;
       // Only the author may edit or delete, and the author cannot change.
       allow update: if isSignedIn()
                     && resource.data.userId == request.auth.uid
@@ -49,7 +52,10 @@ service cloud.firestore {
       allow create: if isSignedIn()
                     && request.resource.data.userId == request.auth.uid
                     && favoriteId == request.auth.uid + '_' + request.resource.data.placeId;
-      allow update: if false;
+      // Saving the same place twice is allowed and simply rewrites it.
+      allow update: if isSignedIn()
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 

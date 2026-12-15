@@ -2,9 +2,9 @@ rules_version = '2';
 
 // EchoSpot Storage rules.
 //
-// Story images live in stories/{storyId}.jpg. Any signed in user can upload,
-// but only images under 5 MB, and the path must carry their own uid so one
-// user cannot overwrite another user's photo.
+// Story images live in stories/{uid}/{storyId}.jpg. The uid in the path is the
+// owner: only that signed in user can write there, only images under 5 MB are
+// accepted, and nothing else in the bucket is reachable.
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -12,13 +12,13 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    match /stories/{fileName} {
-      // Download URLs are public, so the app can show the images.
+    match /stories/{userId}/{fileName} {
+      // Download URLs are public tokens, so the app can show the images.
       allow read: if true;
       allow write: if isSignedIn()
+                   && request.auth.uid == userId
                    && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*')
-                   && fileName.matches(request.auth.uid + '_.*');
+                   && request.resource.contentType.matches('image/.*');
     }
 
     match /{allPaths=**} {
