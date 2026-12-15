@@ -53,8 +53,8 @@ void main() {
     await file.writeAsString('not a photo');
 
     const CompressedImageStorage storage = CompressedImageStorage();
-    expect(
-      () => storage.uploadStoryImage(
+    await expectLater(
+      storage.uploadStoryImage(
         userId: 'demo-user',
         storyId: 'story-1',
         localPath: file.path,

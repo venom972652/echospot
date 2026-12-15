@@ -5,6 +5,7 @@ import 'package:echospot/providers/auth_provider.dart';
 import 'package:echospot/providers/discover_provider.dart';
 import 'package:echospot/providers/favorites_provider.dart';
 import 'package:echospot/providers/navigation_provider.dart';
+import 'package:echospot/providers/notification_provider.dart';
 import 'package:echospot/providers/story_provider.dart';
 import 'package:echospot/screens/create_echo_screen.dart';
 import 'package:echospot/models/app_user.dart';
@@ -16,7 +17,9 @@ import 'package:echospot/screens/profile_screen.dart';
 import 'package:echospot/services/auth_repository.dart';
 import 'package:echospot/services/favorites_repository.dart';
 import 'package:echospot/services/image_storage.dart';
+import 'package:echospot/services/notification_service.dart';
 import 'package:echospot/services/overpass_service.dart';
+import 'package:echospot/services/user_repository.dart';
 import 'package:echospot/services/story_repository.dart';
 import 'package:echospot/utils/app_theme.dart';
 import 'package:echospot/widgets/mystery_spot_dialog.dart';
@@ -62,7 +65,12 @@ http.Client _failingClient() {
   });
 }
 
-Widget _wrap(Widget child, {http.Client? client}) {
+Widget _wrap(
+  Widget child, {
+  http.Client? client,
+  NotificationService? notifications,
+  UserRepository? users,
+}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<NavigationProvider>(
@@ -86,6 +94,14 @@ Widget _wrap(Widget child, {http.Client? client}) {
       ChangeNotifierProvider<FavoritesProvider>(
         create: (BuildContext context) =>
             FavoritesProvider(repository: InMemoryFavoritesRepository()),
+      ),
+      ChangeNotifierProvider<NotificationProvider>(
+        create: (BuildContext context) => NotificationProvider(
+          service:
+              notifications ??
+              InMemoryNotificationService(token: 'test-device-token'),
+          users: users ?? InMemoryUserRepository(),
+        ),
       ),
     ],
     child: MaterialApp(theme: AppTheme.dark, home: child),
@@ -295,5 +311,37 @@ void main() {
     expect(image.image, isA<MemoryImage>());
     expect((image.image as MemoryImage).bytes.isNotEmpty, isTrue);
     expect(find.text('The night the lighthouse went dark'), findsOneWidget);
+  });
+
+  testWidgets('turning notifications on saves the device token', (
+    WidgetTester tester,
+  ) async {
+    _useTallSurface(tester);
+    final InMemoryUserRepository users = InMemoryUserRepository();
+
+    await tester.pumpWidget(
+      _wrap(
+        const ProfileScreen(),
+        users: users,
+        notifications: InMemoryNotificationService(
+          token: 'test-device-token',
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    // Signing in registers the device, so the token is already on the user
+    // document and the switch reads as on.
+    expect(users.tokens['demo-user'], 'test-device-token');
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    // Turning it off removes the token again.
+    await tester.tap(find.byType(Switch));
+    await _settle(tester);
+    expect(users.tokens['demo-user'], isNull);
+    final SelectableText tokenField = tester.widget<SelectableText>(
+      find.byType(SelectableText),
+    );
+    expect(tokenField.data, 'test-device-token');
   });
 }

@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'providers/discover_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/navigation_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/story_provider.dart';
 import 'services/compressed_image_storage.dart';
 import 'services/firebase_favorites_repository.dart';
@@ -46,6 +47,9 @@ Future<void> main() async {
                 ? FirebaseImageStorage()
                 : const CompressedImageStorage(),
           ),
+        ),
+        ChangeNotifierProvider<NotificationProvider>(
+          create: (BuildContext context) => NotificationProvider(),
         ),
         ChangeNotifierProvider<FavoritesProvider>(
           create: (BuildContext context) => FavoritesProvider(

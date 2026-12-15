@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Needed for the Overpass API and for Firebase. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and newer ask the user before an app may show notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
         android:label="EchoSpot"

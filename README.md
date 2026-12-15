@@ -39,6 +39,13 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   success or failure messages. The photo is resized and compressed on the
   phone, then saved inside the story document, and the story goes to the
   `stories` collection.
+- **Push notifications** with Firebase Cloud Messaging: after sign-in the app
+  asks for permission (Android 13+ shows the system prompt), gets the device
+  token, saves it on the user document as `fcmToken` and refreshes it when
+  Firebase replaces it. A message that arrives while the app is open is shown
+  as an in-app banner; in the background and when closed, Android shows it in
+  the tray. The Profile screen has a small switch for this and shows the token
+  so it can be copied into the Firebase console for a test.
 - **My Profile** shows the signed in user, the number of stories and
   favourites, the stories they wrote, their saved places and a logout button.
 - **Mystery Spot**: a button on Discover that plays a short suspense animation
@@ -74,6 +81,7 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
 | Auth | Firebase Authentication (email and password) |
 | Database | Cloud Firestore (`users`, `stories`, `favorites`) |
 | Photos | compressed on the device (`image` package), stored in the story document as base64. Firebase Storage is implemented but needs the Blaze plan |
+| Notifications | Firebase Cloud Messaging (`firebase_messaging`), token saved on the user document, in-app banner in the foreground |
 | Places | Overpass API over `http` |
 | Images | `image_picker` |
 
@@ -118,6 +126,24 @@ The project is already pointed at the Firebase project **echo-spot-f9518**
 The Gradle side is already set up: `com.google.gms.google-services` version
 4.4.4 is applied in `android/app/build.gradle.kts` and declared in
 `android/settings.gradle.kts`.
+
+## Sending a test notification
+
+1. Open the app and sign in. Profile > Notifications shows the device token
+   (copy it with the button next to it). The token is the value that identifies
+   this installation; it is saved on the user document as `fcmToken`.
+2. In the Firebase console: **Messaging > Create campaign > Notifications >
+   Send test message**, paste the token and send.
+3. With the app in the foreground a banner appears at the bottom of the screen.
+   With the app in the background or closed, the message arrives in the Android
+   notification tray.
+
+What is **not** implemented: there is no server or Cloud Function that sends
+notifications on its own. Nothing sends a message automatically when a story is
+published. The console test message is the demonstration path, and a server-side
+sender would be the next step (a Cloud Function on the Blaze plan, or any
+backend that posts to the FCM HTTP v1 API with the token stored on the user
+document).
 
 ## Switching photo storage to Firebase Storage later
 

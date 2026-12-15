@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +7,7 @@ import '../models/place.dart';
 import '../models/story.dart';
 import '../providers/auth_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../providers/notification_provider.dart';
 import '../providers/story_provider.dart';
 import '../utils/app_colors.dart';
 import '../widgets/inline_error.dart';
@@ -46,6 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     context.read<StoryProvider>().watchUser(user.uid);
     context.read<FavoritesProvider>().watch(user.uid);
+    context.read<NotificationProvider>().syncForUser(user);
   }
 
   Future<void> _refresh() async {
@@ -211,6 +214,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ],
                 ),
+              const SizedBox(height: 12),
+              const SectionHeader(title: 'Notifications'),
+              const _NotificationsCard(),
               const SizedBox(height: 24),
               OutlinedButton.icon(
                 onPressed: _signOut,
@@ -356,6 +362,132 @@ class _EmptySection extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Turns push notifications on or off and shows the device token, which is the
+/// value to paste into the Firebase console for a test message.
+class _NotificationsCard extends StatelessWidget {
+  const _NotificationsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final NotificationProvider notifications = context
+        .watch<NotificationProvider>();
+    final TextTheme text = Theme.of(context).textTheme;
+    final String? token = notifications.token;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.notifications_active_outlined,
+                  size: 20,
+                  color: AppColors.amber,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Push notifications', style: text.titleMedium),
+                ),
+                Switch(
+                  value: notifications.isEnabled,
+                  onChanged: notifications.isBusy
+                      ? null
+                      : (bool value) {
+                          if (value) {
+                            notifications.enable();
+                          } else {
+                            notifications.disable();
+                          }
+                        },
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              notifications.isEnabled
+                  ? 'This phone is registered to receive EchoSpot messages.'
+                  : 'Turn this on to let EchoSpot send a message to this phone.',
+              style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+            if (notifications.errorMessage != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                notifications.errorMessage!,
+                style: text.bodySmall?.copyWith(
+                  color: const Color(0xFFFFB4B4),
+                ),
+              ),
+            ],
+            if (token != null) ...<Widget>[
+              const SizedBox(height: 14),
+              Text(
+                'Device token',
+                style: text.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.charcoalLight,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.divider),
+                      ),
+                      child: SelectableText(
+                        token,
+                        maxLines: 3,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy token',
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: token));
+                      if (!context.mounted) {
+                        return;
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Token copied.')),
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.copy_all_outlined,
+                      size: 18,
+                      color: AppColors.amber,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Paste this into the Firebase console under Cloud Messaging '
+                'and Send test message.',
+                style: text.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
+            ],
           ],
         ),
       ),
