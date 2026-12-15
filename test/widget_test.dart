@@ -29,6 +29,7 @@ import 'package:echospot/services/user_repository.dart';
 import 'package:echospot/services/story_repository.dart';
 import 'package:echospot/utils/app_theme.dart';
 import 'package:echospot/widgets/mystery_spot_dialog.dart';
+import 'package:echospot/widgets/place_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -167,6 +168,125 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
+}
+
+
+/// Runs a screen at an exact logical size and returns whatever the framework
+/// reported. A RenderFlex overflow shows up here as a non-null exception, which
+/// is exactly the failure this test is meant to catch.
+Future<Object?> _pumpAtSize(
+  WidgetTester tester,
+  Widget screen,
+  Size size,
+) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  await tester.pumpWidget(_wrap(screen));
+  await _settle(tester);
+  return tester.takeException();
+}
+
+void _responsiveTests() {
+  testWidgets('Discover lays out at 320 dp wide with no overflow', (
+    WidgetTester tester,
+  ) async {
+    final Object? error = await _pumpAtSize(
+      tester,
+      const DiscoverScreen(),
+      const Size(320, 640),
+    );
+
+    expect(error, isNull);
+    expect(find.text('Qaitbay Citadel'), findsOneWidget);
+  });
+
+  testWidgets('Discover shows two columns on a wide screen', (
+    WidgetTester tester,
+  ) async {
+    final Object? error = await _pumpAtSize(
+      tester,
+      const DiscoverScreen(),
+      const Size(1000, 900),
+    );
+
+    expect(error, isNull);
+    final GridView grid = tester.widget<GridView>(find.byType(GridView));
+    final SliverGridDelegateWithMaxCrossAxisExtent delegate =
+        grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent;
+    expect(delegate.maxCrossAxisExtent, 480);
+    // 1000 dp of usable width is more than two tiles of 480, so the grid has
+    // to place at least two of them side by side.
+    final Size cardSize = tester.getSize(find.byType(PlaceCard).first);
+    expect(cardSize.width, lessThan(500));
+  });
+
+  testWidgets('Place Details lays out at 320 dp with a very long name', (
+    WidgetTester tester,
+  ) async {
+    const Place place = Place(
+      id: 'node-long',
+      name: 'Alexandria National Museum of the Graeco-Roman Antiquities and '
+          'the Underwater Discoveries of the Eastern Harbour',
+      category: PlaceCategory.attraction,
+      latitude: 31.1993,
+      longitude: 29.9069,
+      source: PlaceSource.wikipedia,
+      summary: 'A very long description that has to wrap instead of pushing '
+          'the card wider than the screen it is drawn on, which is the whole '
+          'point of this test.',
+      articleTitle: 'Alexandria National Museum',
+    );
+
+    final Object? error = await _pumpAtSize(
+      tester,
+      const PlaceDetailsScreen(place: place),
+      const Size(320, 640),
+    );
+
+    expect(error, isNull);
+  });
+
+  testWidgets('Discover survives large system text at 320 dp', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final Object? error = await _pumpAtSize(
+      tester,
+      const DiscoverScreen(),
+      const Size(320, 640),
+    );
+
+    expect(error, isNull);
+  });
+
+  testWidgets('Profile lays out at 320 dp wide with no overflow', (
+    WidgetTester tester,
+  ) async {
+    final Object? error = await _pumpAtSize(
+      tester,
+      const ProfileScreen(),
+      const Size(320, 640),
+    );
+
+    expect(error, isNull);
+  });
+
+  testWidgets('Create an Echo lays out at 320 dp wide with no overflow', (
+    WidgetTester tester,
+  ) async {
+    final Object? error = await _pumpAtSize(
+      tester,
+      const CreateEchoScreen(),
+      const Size(320, 640),
+    );
+
+    expect(error, isNull);
+  });
 }
 
 void main() {
@@ -426,4 +546,6 @@ void main() {
     expect(find.text('Qaitbay Citadel'), findsOneWidget);
     expect(find.text('Choose a place'), findsNothing);
   });
+
+  group('Responsiveness', _responsiveTests);
 }

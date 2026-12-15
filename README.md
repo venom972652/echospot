@@ -38,6 +38,12 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   loading skeletons, an empty state, an error state with a Retry button, pull to
   refresh, and an in-memory cache that shows the last successful result when
   the network fails. The footer says which source answered.
+- **Responsive list.** The results are a grid that decides its own column count
+  (`maxCrossAxisExtent: 480`): one column on a phone, two or more on a tablet or
+  in landscape, with wider page padding above 900 dp. The tile height follows the
+  system text scale (`96 + 40 * textScale`), so large accessibility text does not
+  overflow a card, and every long text has a line limit and an ellipsis or wraps
+  inside an `Expanded`.
 - **Place photos.** Every place gets a free photo from Wikipedia: the app
   searches the article for the place name plus the city, takes its thumbnail,
   caches it in memory and credits the article under the photo. When there is no
@@ -210,7 +216,8 @@ firestore.rules          Firestore security rules
 storage.rules            Storage security rules
 test/                    places_service_test, overpass_service_test,
                          place_photo_service_test, image_storage_test and
-                         widget_test: 42 tests in total
+                         widget_test: 47 tests in total, six of them at a
+                         fixed screen size to catch overflow
 ```
 
 ## What is stubbed, plainly

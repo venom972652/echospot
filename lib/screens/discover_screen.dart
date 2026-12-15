@@ -167,15 +167,34 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       color: AppColors.amber,
       backgroundColor: AppColors.charcoal,
       onRefresh: () => provider.load(forceRefresh: true),
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: provider.places.length,
-        separatorBuilder: (BuildContext context, int index) =>
-            const SizedBox(height: 12),
-        itemBuilder: (BuildContext context, int index) {
-          final Place place = provider.places[index];
-          return PlaceCard(place: place, onTap: () => _openDetails(place));
+      // The grid decides the column count from the width, so a phone shows one
+      // column and a tablet or a landscape phone shows two, without a fixed
+      // number of columns anywhere in the code.
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double horizontalPadding = constraints.maxWidth > 900
+              ? 32
+              : 16;
+          // A grid tile needs a height, and the text inside it grows with the
+          // system font size, so the height follows the text scale instead of
+          // being a number that only fits the default one.
+          final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+          final double tileHeight = 96 + 40 * textScale;
+          return GridView.builder(
+            padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 120),
+            physics: const AlwaysScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 480,
+              mainAxisExtent: tileHeight,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+            ),
+            itemCount: provider.places.length,
+            itemBuilder: (BuildContext context, int index) {
+              final Place place = provider.places[index];
+              return PlaceCard(place: place, onTap: () => _openDetails(place));
+            },
+          );
         },
       ),
     );

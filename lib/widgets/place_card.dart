@@ -55,7 +55,7 @@ class PlaceCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         place.summary!,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.bodySmall?.copyWith(
                           color: AppColors.textSecondary,
