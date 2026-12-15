@@ -8,6 +8,8 @@ import 'providers/discover_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/navigation_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/place_photo_provider.dart';
+import 'providers/place_search_provider.dart';
 import 'providers/story_provider.dart';
 import 'services/compressed_image_storage.dart';
 import 'services/firebase_favorites_repository.dart';
@@ -47,6 +49,12 @@ Future<void> main() async {
                 ? FirebaseImageStorage()
                 : const CompressedImageStorage(),
           ),
+        ),
+        ChangeNotifierProvider<PlaceSearchProvider>(
+          create: (BuildContext context) => PlaceSearchProvider(),
+        ),
+        ChangeNotifierProvider<PlacePhotoProvider>(
+          create: (BuildContext context) => PlacePhotoProvider(),
         ),
         ChangeNotifierProvider<NotificationProvider>(
           create: (BuildContext context) => NotificationProvider(),

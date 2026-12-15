@@ -19,11 +19,30 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   password and duplicate email each get their own message.
 - **Registration writes a profile document** to the `users` collection
   (`uid`, `name`, `email`, `createdAt`).
-- **Discover** loads real places from the Overpass API (OpenStreetMap) inside
-  an Alexandria bounding box, with category chips (historical, parks, food and
-  drink, attractions), a search box, loading skeletons, an empty state, an
-  error state with a Retry button, pull to refresh, and an in-memory cache that
-  shows the last successful result when the network fails.
+- **Discover** loads real places from **three sources in a fixed order**, so the
+  screen fills even when one of them is down:
+  1. **Wikipedia GeoSearch** (MediaWiki API) is the main feed. One keyless
+     request returns the notable places within 10 km of central Alexandria,
+     each with its coordinates, a short extract and a real photo, nearest
+     first. This is the source that fills the list.
+  2. **Nominatim** (OpenStreetMap search) answers the search box, because
+     Wikipedia lists what is nearby rather than finding a place by name. The
+     search is limited to the same Alexandria box and to Egypt.
+  3. **Overpass mirrors** (`overpass.kumi.systems`, then
+     `overpass.private.coffee`, then `overpass-api.de`) are tried last for the
+     richer OpenStreetMap tags. Each mirror gets one short attempt; a 429, any
+     5xx, a body that is not JSON, or a timeout moves straight to the next one.
+     `overpass-api.de` is deliberately last: it answered 502 on every probe
+     while this build was made.
+  Category chips (historical, parks, food and drink, attractions), a search box,
+  loading skeletons, an empty state, an error state with a Retry button, pull to
+  refresh, and an in-memory cache that shows the last successful result when
+  the network fails. The footer says which source answered.
+- **Place photos.** Every place gets a free photo from Wikipedia: the app
+  searches the article for the place name plus the city, takes its thumbnail,
+  caches it in memory and credits the article under the photo. When there is no
+  match, or no network, the card falls back to a category-coloured placeholder
+  instead of an empty box.
 - **Place details** show the name, category, coordinates, the official
   OpenStreetMap information and the community stories for that place, plus a
   heart that saves the place to the user's favourites.
@@ -34,7 +53,8 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   own Retry action (Discover, Place Details, My Profile).
 - **OpenStreetMap attribution** is shown on Discover, where the places come
   from, and on the details screen next to the official information.
-- **Create an Echo**: a real form with a place picker, a gallery image picker
+- **Create an Echo**: a real form with its own place picker (search the same
+  Overpass data without leaving the form), a gallery image picker
   (`image_picker`), title and description validation, compression progress and
   success or failure messages. The photo is resized and compressed on the
   phone, then saved inside the story document, and the story goes to the
@@ -69,7 +89,7 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   needs the Blaze plan, so photos are compressed on the device and embedded in
   the story document instead. The Storage implementation is still in the
   repository behind a one-line switch (see below).
-- **No map view, no password reset screen.** The place
+- **No map view, no push notifications, no password reset screen.** The place
   list is text only.
 
 ## Tech stack
@@ -82,7 +102,8 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
 | Database | Cloud Firestore (`users`, `stories`, `favorites`) |
 | Photos | compressed on the device (`image` package), stored in the story document as base64. Firebase Storage is implemented but needs the Blaze plan |
 | Notifications | Firebase Cloud Messaging (`firebase_messaging`), token saved on the user document, in-app banner in the foreground |
-| Places | Overpass API over `http` |
+| Place photos | Wikipedia / Wikimedia REST API over `http`, keyless, cached in memory, with a coloured placeholder fallback |
+| Places | Wikipedia GeoSearch (main feed), Nominatim (name search), Overpass mirrors (OpenStreetMap tags), all over `http` and all keyless |
 | Images | `image_picker` |
 
 Colours: navy `#0B132B` background, charcoal `#1B2029` cards and bottom bar,
@@ -127,6 +148,15 @@ The Gradle side is already set up: `com.google.gms.google-services` version
 4.4.4 is applied in `android/app/build.gradle.kts` and declared in
 `android/settings.gradle.kts`.
 
+## Credits the app shows
+
+- Places: Wikipedia articles near Alexandria (CC BY-SA) when the GeoSearch feed
+  answers, and OpenStreetMap contributors through Nominatim or the Overpass
+  mirrors when they answer. The line under the Discover list changes to match
+  the source that actually answered, and the details screen credits the
+  article or the OpenStreetMap tags it used.
+- Photos: Wikipedia, with the article title under each place photo.
+
 ## Sending a test notification
 
 1. Open the app and sign in. Profile > Notifications shows the device token
@@ -166,7 +196,8 @@ lib/
   main.dart              app start: Firebase init, providers
   app.dart               MaterialApp and theme
   models/                place.dart, story.dart, app_user.dart
-  services/              Overpass, auth, stories, favourites, image storage
+  services/              places (source order), Wikipedia GeoSearch, Nominatim,
+                         Overpass, auth, stories, favourites, image storage
                          (each with an in-memory and a Firebase implementation)
   providers/             auth, discover, story, favourites, navigation
   screens/               auth_gate, splash, auth, main_shell, discover,
@@ -177,7 +208,9 @@ lib/
   utils/                 colours, theme, category icons, date formatting
 firestore.rules          Firestore security rules
 storage.rules            Storage security rules
-test/widget_test.dart    six widget tests
+test/                    places_service_test, overpass_service_test,
+                         place_photo_service_test, image_storage_test and
+                         widget_test: 42 tests in total
 ```
 
 ## What is stubbed, plainly
@@ -191,4 +224,3 @@ test/widget_test.dart    six widget tests
   The app itself uses the Firebase versions.
 - The security rules are **written but not deployed**: publishing them in the
   Firebase console is the one setup step that has to be done by hand.
-

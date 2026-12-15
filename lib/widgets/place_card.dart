@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/place.dart';
 import '../utils/app_colors.dart';
-import '../utils/category_style.dart';
+import 'place_photo_view.dart';
 
 /// One place in the Discover list.
 class PlaceCard extends StatelessWidget {
@@ -30,19 +30,7 @@ class PlaceCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.amber.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  iconForCategory(place.category),
-                  color: AppColors.amber,
-                  size: 24,
-                ),
-              ),
+              PlaceThumbnail(place: place),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -63,6 +51,18 @@ class PlaceCard extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (place.summary != null) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        place.summary!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

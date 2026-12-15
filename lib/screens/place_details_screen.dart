@@ -10,6 +10,7 @@ import '../providers/story_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/category_style.dart';
 import '../widgets/inline_error.dart';
+import '../widgets/place_photo_view.dart';
 import '../widgets/section_header.dart';
 import '../widgets/story_card.dart';
 import 'create_echo_screen.dart';
@@ -106,9 +107,17 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: <Widget>[
+              PlaceHeroPhoto(place: widget.place),
+              const SizedBox(height: 14),
               _PlaceHeader(place: widget.place),
-              const SizedBox(height: 16),
-              _OfficialInfoCard(place: widget.place),
+              if (widget.place.summary != null) ...<Widget>[
+                const SizedBox(height: 16),
+                _WikipediaSummaryCard(place: widget.place),
+              ],
+              if (widget.place.source == PlaceSource.overpass) ...<Widget>[
+                const SizedBox(height: 16),
+                _OfficialInfoCard(place: widget.place),
+              ],
               const SizedBox(height: 24),
               SectionHeader(
                 title: 'Community stories',
@@ -298,6 +307,45 @@ class _OfficialInfoCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Source: OpenStreetMap contributors, through the Overpass API.',
+              style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The opening lines of the Wikipedia article, with the credit Wikipedia asks
+/// for underneath.
+class _WikipediaSummaryCard extends StatelessWidget {
+  const _WikipediaSummaryCard({required this.place});
+
+  final Place place;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.menu_book, size: 18, color: AppColors.amber),
+                const SizedBox(width: 8),
+                Text('About this place', style: text.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(place.summary!, style: text.bodyLarge),
+            const SizedBox(height: 12),
+            Text(
+              'Source: the Wikipedia article "${place.articleTitle ?? place.name}" '
+              '(CC BY-SA).',
               style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
             ),
           ],

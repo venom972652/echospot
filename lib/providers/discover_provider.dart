@@ -3,19 +3,22 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/place.dart';
-import '../services/overpass_service.dart';
+import '../services/places_service.dart';
 
-/// Loads places from Overpass and holds everything the Discover screen needs:
-/// the category filter, the search text, the loading state and the error.
+/// Loads places and holds everything the Discover screen needs: the category
+/// filter, the search text, the loading state, the error, and which source
+/// answered.
 class DiscoverProvider extends ChangeNotifier {
-  DiscoverProvider({OverpassService? service})
-    : _service = service ?? OverpassService();
+  DiscoverProvider({PlacesService? service})
+    : _service = service ?? PlacesService();
 
-  final OverpassService _service;
+  final PlacesService _service;
 
   PlaceCategory? _category;
   String _search = '';
   List<Place> _places = <Place>[];
+  PlaceSource? _source;
+  String? _fallbackNote;
   bool _isLoading = false;
   String? _errorMessage;
   bool _showingSavedResults = false;
@@ -28,6 +31,19 @@ class DiscoverProvider extends ChangeNotifier {
   List<Place> get places => List<Place>.unmodifiable(_places);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+
+  /// Which service produced the list on screen. Null before the first load.
+  PlaceSource? get source => _source;
+
+  /// True when a source other than Wikipedia produced the list, so the screen
+  /// can say where the places came from.
+  bool get isFromFallback =>
+      _source != null && _source != PlaceSource.wikipedia;
+
+  /// The sentence explaining where the list came from when it was not the main
+  /// source, for example "Wikipedia is not answering, so these places come
+  /// from OpenStreetMap."
+  String? get fallbackNote => _fallbackNote;
 
   /// True when the list comes from the last successful answer because the
   /// network failed.
@@ -44,7 +60,7 @@ class DiscoverProvider extends ChangeNotifier {
     _notify();
 
     try {
-      final List<Place> places = await _service.fetchPlaces(
+      final PlacesResult result = await _service.fetchPlaces(
         category: _category,
         search: _search,
         forceRefresh: forceRefresh,
@@ -52,17 +68,23 @@ class DiscoverProvider extends ChangeNotifier {
       if (requestId != _requestId) {
         return;
       }
-      _places = places;
-    } on OverpassException catch (error) {
+      _places = result.places;
+      _source = result.source;
+      _fallbackNote = result.fallbackNote;
+    } on PlacesException catch (error) {
       if (requestId != _requestId) {
         return;
       }
       if (_service.hasSavedPlaces) {
         _places = _service.lastSuccessfulPlaces;
+        _source = _service.lastSource;
+        _fallbackNote = null;
         _showingSavedResults = true;
         _errorMessage = error.message;
       } else {
         _places = <Place>[];
+        _source = null;
+        _fallbackNote = null;
         _errorMessage = error.message;
       }
     } finally {

@@ -6,6 +6,8 @@ import 'package:echospot/providers/discover_provider.dart';
 import 'package:echospot/providers/favorites_provider.dart';
 import 'package:echospot/providers/navigation_provider.dart';
 import 'package:echospot/providers/notification_provider.dart';
+import 'package:echospot/providers/place_photo_provider.dart';
+import 'package:echospot/providers/place_search_provider.dart';
 import 'package:echospot/providers/story_provider.dart';
 import 'package:echospot/screens/create_echo_screen.dart';
 import 'package:echospot/models/app_user.dart';
@@ -18,7 +20,11 @@ import 'package:echospot/services/auth_repository.dart';
 import 'package:echospot/services/favorites_repository.dart';
 import 'package:echospot/services/image_storage.dart';
 import 'package:echospot/services/notification_service.dart';
+import 'package:echospot/services/place_photo_service.dart';
+import 'package:echospot/services/nominatim_places_service.dart';
 import 'package:echospot/services/overpass_service.dart';
+import 'package:echospot/services/places_service.dart';
+import 'package:echospot/services/wikipedia_places_service.dart';
 import 'package:echospot/services/user_repository.dart';
 import 'package:echospot/services/story_repository.dart';
 import 'package:echospot/utils/app_theme.dart';
@@ -49,10 +55,27 @@ const String _placesJson = '''
 }
 ''';
 
+/// The same two places, as Wikipedia GeoSearch returns them: the main feed
+/// now, so the tests need a Wikipedia answer as well as an Overpass one.
+const String _wikipediaJson = '''
+{"query":{"pages":{
+ "101":{"pageid":101,"title":"Qaitbay Citadel",
+  "coordinates":[{"lat":31.2139,"lon":29.8853}],
+  "thumbnail":{"source":"https://upload.wikimedia.org/qaitbay.jpg"},
+  "extract":"The Citadel of Qaitbay is a 15th-century defensive fortress in Alexandria."},
+ "102":{"pageid":102,"title":"Montazah Park",
+  "coordinates":[{"lat":31.288,"lon":30.016}],
+  "extract":"Montazah Park is a large public park on the east side of Alexandria."}
+}}}
+''';
+
 http.Client _okClient() {
   return MockClient((http.Request request) async {
+    final String body = request.url.host.contains('wikipedia')
+        ? _wikipediaJson
+        : _placesJson;
     return http.Response(
-      _placesJson,
+      body,
       200,
       headers: <String, String>{'content-type': 'application/json'},
     );
@@ -63,6 +86,20 @@ http.Client _failingClient() {
   return MockClient((http.Request request) async {
     return http.Response('server busy', 502);
   });
+}
+
+/// One client stands in for all three sources: it answers with Overpass JSON,
+/// which the Wikipedia reader treats as "no pages" and the Overpass reader
+/// reads as places.
+PlacesService _placesService(http.Client client) {
+  return PlacesService(
+    wikipedia: WikipediaPlacesService(client: client),
+    nominatim: NominatimPlacesService(client: client),
+    overpass: OverpassService(
+      client: client,
+      retryDelays: const <Duration>[Duration.zero, Duration.zero],
+    ),
+  );
 }
 
 Widget _wrap(
@@ -81,9 +118,8 @@ Widget _wrap(
             AuthProvider(repository: InMemoryAuthRepository()),
       ),
       ChangeNotifierProvider<DiscoverProvider>(
-        create: (BuildContext context) => DiscoverProvider(
-          service: OverpassService(client: client ?? _okClient()),
-        ),
+        create: (BuildContext context) =>
+            DiscoverProvider(service: _placesService(client ?? _okClient())),
       ),
       ChangeNotifierProvider<StoryProvider>(
         create: (BuildContext context) => StoryProvider(
@@ -94,6 +130,15 @@ Widget _wrap(
       ChangeNotifierProvider<FavoritesProvider>(
         create: (BuildContext context) =>
             FavoritesProvider(repository: InMemoryFavoritesRepository()),
+      ),
+      ChangeNotifierProvider<PlaceSearchProvider>(
+        create: (BuildContext context) =>
+            PlaceSearchProvider(service: _placesService(client ?? _okClient())),
+      ),
+      ChangeNotifierProvider<PlacePhotoProvider>(
+        create: (BuildContext context) => PlacePhotoProvider(
+          service: InMemoryPlacePhotoService(),
+        ),
       ),
       ChangeNotifierProvider<NotificationProvider>(
         create: (BuildContext context) => NotificationProvider(
@@ -343,5 +388,42 @@ void main() {
       find.byType(SelectableText),
     );
     expect(tokenField.data, 'test-device-token');
+  });
+
+  testWidgets('a card shows its Wikipedia photo, and a tile when there is none', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const DiscoverScreen()));
+    await _settle(tester);
+
+    // Qaitbay Citadel arrives from Wikipedia with a thumbnail; Montazah Park
+    // arrives without one, so it keeps the coloured tile and its category icon.
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byIcon(Icons.park_outlined), findsOneWidget);
+  });
+
+  testWidgets('Create an Echo can pick a place from inside the flow', (
+    WidgetTester tester,
+  ) async {
+    _useTallSurface(tester);
+    await tester.pumpWidget(_wrap(const CreateEchoScreen()));
+    await _settle(tester);
+
+    expect(find.text('Choose a place'), findsOneWidget);
+
+    await tester.tap(find.text('Choose a place'));
+    await _settle(tester);
+    await _settle(tester);
+
+    // The picker searched Overpass itself and shows the mocked places.
+    expect(find.text('Qaitbay Citadel'), findsOneWidget);
+
+    await tester.tap(find.text('Qaitbay Citadel'));
+    // The sheet animates away before the form shows the chosen place.
+    await tester.pumpAndSettle();
+
+    // The chosen place is now the one the story will be attached to.
+    expect(find.text('Qaitbay Citadel'), findsOneWidget);
+    expect(find.text('Choose a place'), findsNothing);
   });
 }

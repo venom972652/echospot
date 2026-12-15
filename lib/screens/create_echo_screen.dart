@@ -7,11 +7,10 @@ import 'package:provider/provider.dart';
 import '../models/app_user.dart';
 import '../models/place.dart';
 import '../providers/auth_provider.dart';
-import '../providers/discover_provider.dart';
 import '../providers/story_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/category_style.dart';
-import '../widgets/place_card.dart';
+import '../widgets/place_picker_sheet.dart';
 import '../widgets/section_header.dart';
 
 /// Screen 4: Create an Echo.
@@ -76,67 +75,11 @@ class _CreateEchoScreenState extends State<CreateEchoScreen> {
   }
 
   Future<void> _pickPlace() async {
-    final List<Place> places = context.read<DiscoverProvider>().places;
-
-    if (places.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Open the Discover tab first so there are places to choose from.',
-          ),
-        ),
-      );
-      return;
-    }
-
     final Place? chosen = await showModalBottomSheet<Place>(
       context: context,
-      backgroundColor: AppColors.charcoal,
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 460),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          'Choose a place',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(sheetContext).pop(),
-                        icon: const Icon(Icons.close, size: 20),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                    itemCount: places.length,
-                    separatorBuilder: (BuildContext context, int index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (BuildContext context, int index) {
-                      final Place place = places[index];
-                      return PlaceCard(
-                        place: place,
-                        onTap: () => Navigator.of(sheetContext).pop(place),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (BuildContext sheetContext) => const PlacePickerSheet(),
     );
 
     if (chosen != null && mounted) {

@@ -122,9 +122,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           if (provider.showingSavedResults)
             _SavedResultsBanner(onDismiss: provider.dismissError),
+          if (provider.isFromFallback &&
+              provider.hasPlaces &&
+              provider.fallbackNote != null)
+            _SourceBanner(note: provider.fallbackNote!),
           const SizedBox(height: 8),
           Expanded(child: _buildBody(provider)),
-          const _AttributionFooter(),
+          _AttributionFooter(source: provider.source),
         ],
       ),
     );
@@ -178,25 +182,68 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 }
 
-/// OpenStreetMap data must be credited wherever it is shown.
+/// Each source must be credited wherever its data is shown.
 class _AttributionFooter extends StatelessWidget {
-  const _AttributionFooter();
+  const _AttributionFooter({this.source});
+
+  final PlaceSource? source;
 
   @override
   Widget build(BuildContext context) {
+    final String text = source == PlaceSource.wikipedia
+        ? 'Places from Wikipedia articles near Alexandria (CC BY-SA). '
+              'Photos from Wikipedia.'
+        : 'Places from OpenStreetMap contributors, through the Overpass API. '
+              'Photos from Wikipedia.';
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
         child: Text(
-          'Places from OpenStreetMap contributors, through the Overpass API.',
+          text,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
             fontSize: 11,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Says plainly that the list came from the second source, and why.
+class _SourceBanner extends StatelessWidget {
+  const _SourceBanner({required this.note});
+
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: AppColors.amber.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Icon(Icons.public, color: AppColors.amber, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              note,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.amber,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
