@@ -69,7 +69,7 @@ Mohamed Ibrahim Mohamed 2405095, Ahmed Mohamed Ahmed Refaey 2305125.
   needs the Blaze plan, so photos are compressed on the device and embedded in
   the story document instead. The Storage implementation is still in the
   repository behind a one-line switch (see below).
-- **No map view, no push notifications, no password reset screen.** The place
+- **No map view, no password reset screen.** The place
   list is text only.
 
 ## Tech stack
@@ -191,3 +191,4 @@ test/widget_test.dart    six widget tests
   The app itself uses the Firebase versions.
 - The security rules are **written but not deployed**: publishing them in the
   Firebase console is the one setup step that has to be done by hand.
+
